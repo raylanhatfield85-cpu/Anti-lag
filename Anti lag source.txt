@@ -1,0 +1,369 @@
+local fenv = getfenv()
+local Lighting = game:GetService('Lighting')
+local Workspace = game:GetService('Workspace')
+local RunService = game:GetService('RunService')
+local Players = game:GetService('Players')
+local CoreGui = game:GetService('CoreGui')
+
+local player = Players.LocalPlayer
+
+-- Safely remove existing GUI if present
+local existingGui = CoreGui:FindFirstChild('RaylanHubGUI')
+if existingGui then
+    existingGui:Destroy()
+end
+
+local screenGui = Instance.new('ScreenGui')
+screenGui.Name = 'RaylanHubGUI'
+screenGui.ResetOnSpawn = false
+screenGui.Parent = CoreGui
+
+-- Fallback to PlayerGui if CoreGui fails
+if not screenGui.Parent then
+    screenGui.Parent = player:WaitForChild('PlayerGui')
+end
+
+-- ========== HELPER FUNCTION FOR CORNERS ==========
+local function mkCorner(frame, radius)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, radius)
+    corner.Parent = frame
+end
+
+-- ========== STARFIELD BACKGROUND FUNCTION ==========
+local function addStarfieldToFrame(parentFrame)
+    local stars = {}
+    
+    -- Create 50 small white stars
+    for i = 1, 50 do
+        local star = Instance.new("Frame")
+        local size = math.random(1, 2)
+        star.Size = UDim2.new(0, size, 0, size)
+        star.Position = UDim2.new(math.random(), 0, math.random(), 0)
+        star.BackgroundColor3 = Color3.new(1, 1, 1)
+        star.BorderSizePixel = 0
+        star.BackgroundTransparency = math.random(30, 80) / 100
+        star.ZIndex = 0
+        star.Parent = parentFrame
+        mkCorner(star, size/2)
+        stars[i] = {obj=star, speed=math.random(2,20)/1000, twinkle=math.random(0,100)/100, twinkleSpeed=math.random(1,5)/100}
+    end
+    
+    -- Create 5 colored stars
+    for i = 1, 5 do
+        local star = Instance.new("Frame")
+        star.Size = UDim2.new(0, 2, 0, 2)
+        star.Position = UDim2.new(math.random(), 0, math.random(), 0)
+        local colors = {Color3.new(1,0.5,0.5), Color3.new(0.5,0.5,1), Color3.new(0.5,1,0.5)}
+        star.BackgroundColor3 = colors[math.random(1,3)]
+        star.BorderSizePixel = 0
+        star.ZIndex = 0
+        star.Parent = parentFrame
+        mkCorner(star, 1)
+        table.insert(stars, {obj=star, speed=math.random(5,30)/1000, colored=true})
+    end
+    
+    -- Animation loop
+    local time = 0
+    local connection
+    connection = RunService.RenderStepped:Connect(function(dt)
+        if not parentFrame or not parentFrame.Parent then 
+            connection:Disconnect() 
+            return 
+        end
+        time = time + dt
+        for _, star in ipairs(stars) do
+            if star.obj and star.obj.Parent then
+                local newY = star.obj.Position.Y.Scale + star.speed
+                if newY > 1 then
+                    newY = -0.01
+                    star.obj.Position = UDim2.new(math.random(), 0, newY, 0)
+                else
+                    star.obj.Position = UDim2.new(star.obj.Position.X.Scale, 0, newY, 0)
+                end
+                if star.twinkle then
+                    local alpha = 0.3 + (math.sin(time * star.twinkleSpeed * 10) * 0.3)
+                    star.obj.BackgroundTransparency = alpha
+                end
+            end
+        end
+    end)
+    
+    return stars, connection
+end
+
+-- Create main frame
+local mainFrame = Instance.new('Frame')
+mainFrame.Draggable = true
+mainFrame.Position = UDim2.new(0.02, 0, 0.3, 0)
+mainFrame.Active = true
+mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+mainFrame.BackgroundTransparency = 0
+mainFrame.Size = UDim2.new(0, 240, 0, 140)
+mainFrame.Parent = screenGui
+mainFrame.ClipsDescendants = true
+
+-- BLACK BACKGROUND FRAME WITH STARFIELD
+local backgroundFrame = Instance.new("Frame")
+backgroundFrame.Size = UDim2.new(1, 0, 1, 0)
+backgroundFrame.Position = UDim2.new(0, 0, 0, 0)
+backgroundFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+backgroundFrame.BackgroundTransparency = 0
+backgroundFrame.ZIndex = 0
+backgroundFrame.Parent = mainFrame
+
+-- Add the starfield to the background
+local stars, starConnection = addStarfieldToFrame(backgroundFrame)
+
+local frameCorner = Instance.new('UICorner')
+frameCorner.CornerRadius = UDim.new(0, 12)
+frameCorner.Parent = mainFrame
+
+-- DIM WHITE OUTLINE (softer)
+local stroke = Instance.new('UIStroke')
+stroke.Thickness = 2
+stroke.Color = Color3.fromRGB(180, 180, 180)
+stroke.Transparency = 0.3
+stroke.Parent = mainFrame
+
+-- Animation for the outline (subtle pulse)
+local float = 0
+RunService.RenderStepped:Connect(function(dt)
+    if not mainFrame or not mainFrame.Parent then return end
+    float = (float + dt * 2) % (math.pi * 2)
+    
+    local pulseThickness = 1.5 + math.sin(float * 4) * 0.8
+    stroke.Thickness = pulseThickness
+end)
+
+local titleLabel = Instance.new('TextLabel')
+titleLabel.Font = Enum.Font.LuckiestGuy
+titleLabel.BackgroundTransparency = 1
+titleLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+titleLabel.Text = 'RAYLAN HUB ANTI LAG'
+titleLabel.TextSize = 14
+titleLabel.Size = UDim2.new(1, 0, 0, 30)
+titleLabel.Parent = mainFrame
+titleLabel.ZIndex = 2
+
+-- ANTI LAG BUTTON (soft white/dim)
+local antiLagButton = Instance.new('TextButton')
+antiLagButton.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+antiLagButton.BackgroundTransparency = 0.1
+antiLagButton.Font = Enum.Font.LuckiestGuy
+antiLagButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+antiLagButton.Position = UDim2.new(0.05, 0, 0.35, 0)
+antiLagButton.Text = 'ANTI LAG: OFF'
+antiLagButton.TextSize = 14
+antiLagButton.Size = UDim2.new(0.9, 0, 0, 38)
+antiLagButton.Parent = mainFrame
+antiLagButton.ZIndex = 2
+
+local antiLagCorner = Instance.new('UICorner')
+antiLagCorner.CornerRadius = UDim.new(0, 8)
+antiLagCorner.Parent = antiLagButton
+
+-- Soft white outline for button
+local antiLagStroke = Instance.new('UIStroke')
+antiLagStroke.Thickness = 1.2
+antiLagStroke.Color = Color3.fromRGB(150, 150, 150)
+antiLagStroke.Transparency = 0.4
+antiLagStroke.Parent = antiLagButton
+
+-- ULTRA MODE BUTTON (soft white/dim)
+local ultraButton = Instance.new('TextButton')
+ultraButton.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+ultraButton.BackgroundTransparency = 0.1
+ultraButton.Font = Enum.Font.LuckiestGuy
+ultraButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+ultraButton.Position = UDim2.new(0.05, 0, 0.68, 0)
+ultraButton.Text = 'ULTRA MODE: OFF'
+ultraButton.TextSize = 13
+ultraButton.Size = UDim2.new(0.9, 0, 0, 34)
+ultraButton.Parent = mainFrame
+ultraButton.ZIndex = 2
+
+local ultraCorner = Instance.new('UICorner')
+ultraCorner.CornerRadius = UDim.new(0, 8)
+ultraCorner.Parent = ultraButton
+
+-- Soft white outline for ultra button
+local ultraStroke = Instance.new('UIStroke')
+ultraStroke.Thickness = 1.2
+ultraStroke.Color = Color3.fromRGB(150, 150, 150)
+ultraStroke.Transparency = 0.4
+ultraStroke.Parent = ultraButton
+
+-- Helper function to apply anti-lag settings
+local function applyAntiLag(instance)
+    pcall(function()
+        if instance:IsA('ParticleEmitter') then
+            instance.Enabled = false
+        elseif instance:IsA('Decal') then
+            instance.Transparency = 1
+        elseif instance:IsA('BasePart') then
+            instance.Material = Enum.Material.Plastic
+            instance.Reflectance = 0
+            instance.CastShadow = false
+        end
+    end)
+end
+
+-- Helper function to apply ultra mode settings (more aggressive)
+local function applyUltraMode(instance)
+    pcall(function()
+        if instance:IsA('ParticleEmitter') then
+            instance.Enabled = false
+        elseif instance:IsA('Decal') then
+            instance.Transparency = 1
+        elseif instance:IsA('BasePart') then
+            instance.Material = Enum.Material.Plastic
+            instance.Reflectance = 0
+            instance.CastShadow = false
+        elseif instance:IsA('Accessory') then
+            instance:Destroy()
+        elseif instance:IsA('MeshPart') then
+            instance.Material = Enum.Material.Plastic
+        end
+    end)
+end
+
+-- Update button appearance when active
+local function updateButtonActive(button, isActive)
+    if isActive then
+        button.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+        button.TextColor3 = Color3.fromRGB(255, 255, 255)
+        local strokeBtn = button:FindFirstChildOfClass('UIStroke')
+        if strokeBtn then
+            strokeBtn.Color = Color3.fromRGB(100, 255, 100)
+            strokeBtn.Transparency = 0.2
+        end
+    else
+        button.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+        button.TextColor3 = Color3.fromRGB(200, 200, 200)
+        local strokeBtn = button:FindFirstChildOfClass('UIStroke')
+        if strokeBtn then
+            strokeBtn.Color = Color3.fromRGB(150, 150, 150)
+            strokeBtn.Transparency = 0.4
+        end
+    end
+end
+
+local antiLagEnabled = false
+local ultraEnabled = false
+local descendantConnection = nil
+local ultraDescendantConnection = nil
+
+-- ANTI LAG BUTTON FUNCTIONALITY
+antiLagButton.MouseButton1Click:Connect(function()
+    antiLagEnabled = not antiLagEnabled
+    antiLagButton.Text = antiLagEnabled and 'ANTI LAG: ON' or 'ANTI LAG: OFF'
+    updateButtonActive(antiLagButton, antiLagEnabled)
+    
+    if antiLagEnabled then
+        pcall(function()
+            Lighting.GlobalShadows = false
+            Lighting.FogEnd = 9e9
+            Lighting.Brightness = 1
+            Lighting.EnvironmentDiffuseScale = 0
+            Lighting.EnvironmentSpecularScale = 0
+
+            for _, child in pairs(Lighting:GetChildren()) do
+                if child:IsA('BloomEffect') or child:IsA('BlurEffect') or child:IsA('SunRaysEffect') then
+                    child.Enabled = false
+                end
+            end
+            
+            for _, descendant in pairs(Workspace:GetDescendants()) do
+                applyAntiLag(descendant)
+            end
+
+            if descendantConnection then descendantConnection:Disconnect() end
+            descendantConnection = Workspace.DescendantAdded:Connect(function(descendant)
+                if antiLagEnabled then
+                    applyAntiLag(descendant)
+                end
+            end)
+        end)
+    else
+        if descendantConnection then
+            descendantConnection:Disconnect()
+            descendantConnection = nil
+        end
+    end
+end)
+
+-- ULTRA MODE BUTTON FUNCTIONALITY (TOGGLE)
+ultraButton.MouseButton1Click:Connect(function()
+    ultraEnabled = not ultraEnabled
+    ultraButton.Text = ultraEnabled and 'ULTRA MODE: ON' or 'ULTRA MODE: OFF'
+    updateButtonActive(ultraButton, ultraEnabled)
+    
+    if ultraEnabled then
+        -- Also enable anti-lag if not already enabled
+        if not antiLagEnabled then
+            antiLagEnabled = true
+            antiLagButton.Text = 'ANTI LAG: ON'
+            updateButtonActive(antiLagButton, true)
+        end
+        
+        pcall(function()
+            -- Extreme lighting settings
+            Lighting.GlobalShadows = false
+            Lighting.FogEnd = 9e9
+            Lighting.Brightness = 0.5
+            Lighting.EnvironmentDiffuseScale = 0
+            Lighting.EnvironmentSpecularScale = 0
+            Lighting.ClockTime = 12
+            Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 30)
+
+            -- Disable all effects
+            for _, child in pairs(Lighting:GetChildren()) do
+                if child:IsA('BloomEffect') or child:IsA('BlurEffect') or child:IsA('SunRaysEffect') or child:IsA('ColorCorrectionEffect') then
+                    child.Enabled = false
+                end
+            end
+            
+            -- Apply ultra mode to all existing objects
+            for _, descendant in pairs(Workspace:GetDescendants()) do
+                applyUltraMode(descendant)
+            end
+
+            -- Remove existing connection if any
+            if ultraDescendantConnection then ultraDescendantConnection:Disconnect() end
+            if descendantConnection then descendantConnection:Disconnect() end
+            
+            -- New connection for ultra mode
+            ultraDescendantConnection = Workspace.DescendantAdded:Connect(function(descendant)
+                if ultraEnabled then
+                    applyUltraMode(descendant)
+                end
+            end)
+            
+            -- Also keep anti-lag connection
+            descendantConnection = Workspace.DescendantAdded:Connect(function(descendant)
+                if antiLagEnabled then
+                    applyAntiLag(descendant)
+                end
+            end)
+        end)
+    else
+        -- Turn off ultra mode (revert to just anti-lag if enabled, or off completely)
+        if ultraDescendantConnection then
+            ultraDescendantConnection:Disconnect()
+            ultraDescendantConnection = nil
+        end
+        
+        if antiLagEnabled then
+            print("Ultra Mode OFF - Anti Lag still active")
+        else
+            print("Ultra Mode OFF")
+        end
+    end
+end)
+
+print('✅ RAYLAN HUB ANTI LAG LOADED - Starfield background active!')
+
+-- Make GUI visible and bring to front
+screenGui.Enabled = true
+mainFrame.Visible = true
